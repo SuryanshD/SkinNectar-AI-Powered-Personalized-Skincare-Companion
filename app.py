@@ -1,53 +1,48 @@
-from flask import Flask, render_template, request, jsonify
-import pandas as pd
+"""Flask app: a skincare routine finder over Sephora product data."""
+
+import os
+
+from flask import Flask, jsonify, render_template, request
+
+from skinnectar.recommender import CONCERN_INGREDIENTS, SKIN_TYPES, load_products, recommend
 
 app = Flask(__name__)
 
-# Load data
-data = pd.read_csv("Minor Project 2\cosmetic_pre.csv")
+# Loaded once at start-up. The path is relative to this file, so the app runs
+# from any working directory.
+products = load_products()
 
-# Mapping of skin concerns to skincare ingredients
-concern_solution = {
-    'acne': 'salicylic acid',
-    'dryness': 'hyaluronic acid',
-    'hyperpigmentation': 'vitamin c',
-    'wrinkles': 'retinol',
-    'dark spots': 'niacinamide',
-    'uneven texture': 'glycolic acid',
-    'dullness': 'vitamin C + E acid'
-}
 
-# Define route for homepage
-@app.route('/')
+@app.route("/")
 def home():
-    return render_template('index.html')
+    return render_template("index.html")
 
-# Define route for recommendation
-@app.route('/recommend', methods=['POST'])
-def recommend():
-    # name = int(input("Enter your name: "))
-    # age = int(input("Enter your age: "))
-    skin_type = request.form['skin_type']
-    price_range = int(request.form['price_range'])
-    skin_concern1 = request.form['skin_concern1'].lower()
-    skin_concern2 = request.form['skin_concern2'].lower()
 
-    solution1 = concern_solution.get(skin_concern1, '')
-    solution2 = concern_solution.get(skin_concern2, '')
+@app.route("/recommend", methods=["POST"])
+def recommend_route():
+    skin_type = request.form.get("skin_type", "")
+    concerns = [
+        request.form.get("skin_concern1", "").strip().lower(),
+        request.form.get("skin_concern2", "").strip().lower(),
+    ]
+    concerns = [c for c in concerns if c]
 
-    # Logic to recommend skincare products based on user input
-    options = data[data[skin_type] == 1][data['price'] <= price_range]
-    options = options.sort_values(by='rank', ascending=False)
-    options = options[['Label', 'brand', 'name', 'price', 'rank', 'ingredients', 'URL']]
-    options = options[options['ingredients'].str.contains(solution1, case=False) | options['ingredients'].str.contains(solution2, case=False)]
+    try:
+        max_price = float(request.form.get("price_range", ""))
+    except ValueError:
+        return jsonify(error="Enter a budget in dollars."), 400
 
-    # Filter products by category
-    recommended_products = {}
-    categories = ['Cleanser', 'Face Mask', 'Treatment', 'Eye cream', 'Moisturizer', 'Sun protect']
-    for category in categories:
-        recommended_products[category] = options[options['Label'] == category].to_dict(orient='records')
+    if skin_type not in SKIN_TYPES:
+        return jsonify(error=f"Choose a skin type: {', '.join(SKIN_TYPES)}."), 400
+    if max_price < 0:
+        return jsonify(error="The budget can't be negative."), 400
+    unknown = [c for c in concerns if c not in CONCERN_INGREDIENTS]
+    if not concerns or unknown:
+        return jsonify(error="Choose at least one skin concern from the list."), 400
 
-    return jsonify(recommended_products)
+    return jsonify(recommend(products, skin_type, max_price, concerns))
 
-if __name__ == '__main__':
-    app.run(debug=True)
+
+if __name__ == "__main__":
+    # Debug mode only when asked for; it must never be on in a deployment.
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
