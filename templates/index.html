@@ -148,31 +148,40 @@ h2 {
                     success: function (response) {
                         displayRecommendedProducts(response);
                     },
-                    error: function () {
-                        alert('Error occurred while fetching recommended products');
+                    error: function (xhr) {
+                        var msg = (xhr.responseJSON && xhr.responseJSON.error) || 'Error occurred while fetching recommended products';
+                        $('#recommendedProducts').html($('<div class="alert alert-warning">').text(msg));
                     }
                 });
             });
 
+            function esc(value) {
+                return $('<div>').text(value == null ? '' : String(value)).html();
+            }
+
             function displayRecommendedProducts(products) {
                 var html = '';
                 $.each(products, function (category, productsList) {
-                    html += '<h2>' + category + '</h2>';
+                    html += '<h2>' + esc(category) + '</h2>';
+                    if (productsList.length === 0) {
+                        html += '<p class="text-muted">No matching products in this category.</p>';
+                        return;
+                    }
                     html += '<div class="row">';
                     $.each(productsList, function (index, product) {
                         html += '<div class="col-md-6">';
                         html += '<div class="card mb-3">';
                         html += '<div class="card-body">';
-                        html += '<h5 class="card-title">' + product.name + '</h5>';
-                        html += '<p class="card-text"><strong>Brand:</strong> ' + product.brand + '</p>';
-                        html += '<p class="card-text"><strong>Price:</strong> $' + product.price + '</p>';
-                        html += '<p class="card-text"><strong>Rank:</strong> ' + product.rank + '</p>';
+                        html += '<h5 class="card-title">' + esc(product.name) + '</h5>';
+                        html += '<p class="card-text"><strong>Brand:</strong> ' + esc(product.brand) + '</p>';
+                        html += '<p class="card-text"><strong>Price:</strong> $' + esc(product.price) + '</p>';
+                        html += '<p class="card-text"><strong>Rating:</strong> ' + esc(product.rank) + ' / 5</p>';
                         // html += '<p class="card-text"><strong>Ingredients:</strong> ' + product.ingredients + '</p>';
                         
-                        html += '<p class="card-text"><strong>Ingredients:</strong> <span class="ingredient-content">' + product.ingredients.substring(0, 100) + '</span><span class="read-more-content">' + product.ingredients.substring(100) + '</span><button class="btn btn-link read-more-btn">Read More</button></p>';
+                        html += '<p class="card-text"><strong>Ingredients:</strong> <span class="ingredient-content">' + esc(product.ingredients.substring(0, 100)) + '</span><span class="read-more-content">' + esc(product.ingredients.substring(100)) + '</span><button class="btn btn-link read-more-btn">Read More</button></p>';
                         
                         // html += '<p class="card-text"><strong>URL:</strong> <a href="' + product.URL + '" target="_blank">View Product</a></p>';
-                        html += '<p class="card-text">URL:</strong> <a href="' + product.URL + '" target="_blank">' + product.URL + '</a></p>';
+                        html += '<p class="card-text"><a href="' + esc(product.URL) + '" target="_blank" rel="noopener">View on Sephora</a></p>';
 
                         html += '</div></div></div>';
                     });
